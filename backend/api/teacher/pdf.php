@@ -7,6 +7,7 @@
 @ini_set('display_errors', '0'); @ini_set('memory_limit', '256M'); @set_time_limit(120); ob_start();
 require_once __DIR__ . '/_lib.php';
 require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/work-pdf-lib.php';
 use Mpdf\Mpdf; use Mpdf\Output\Destination;
 
 $uid = requireAuth(); $in = tIn(); $id = (int)($in['id'] ?? 0); $withKey = !isset($in['key']) || !empty($in['key']);
@@ -87,6 +88,12 @@ function tPdfMap($s, $title) {
 try {
     $db = getDBConnection(); tEnsure($db); $it = tLoad($db, $uid, $id);
     if (!$it) { while (ob_get_level()) ob_end_clean(); tOut(['success' => false, 'message' => 'Item não encontrado.'], 404); }
+    if ($it['kind'] === 'work') {
+        $bytes = tBuildWorkPdf($it['spec'], $it['title']);
+        if (strncmp($bytes, '%PDF', 4) !== 0) throw new RuntimeException('PDF inválido');
+        while (ob_get_level()) ob_end_clean();
+        header('Content-Type: application/pdf'); header('Content-Disposition: attachment; filename="trabalho-' . $id . '.pdf"'); header('Content-Length: ' . strlen($bytes)); echo $bytes; exit;
+    }
     [$css, $html, $foot] = $it['kind'] === 'pdf' ? tPdfStudy($it['spec'], $it['title']) : (in_array($it['kind'], ['quiz', 'exam'], true) ? tPdfQuiz($it['spec'], $it['title'], $withKey) : tPdfMap($it['spec'], $it['title']));
     $tmp = sys_get_temp_dir() . '/mpdf-teacher'; if (!is_dir($tmp)) @mkdir($tmp, 0777, true);
     $m = new Mpdf(['mode' => 'utf-8', 'format' => 'A4', 'margin_left' => 15, 'margin_right' => 15, 'margin_top' => 14, 'margin_bottom' => 18, 'tempDir' => $tmp]);

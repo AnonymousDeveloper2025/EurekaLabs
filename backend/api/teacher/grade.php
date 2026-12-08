@@ -27,7 +27,7 @@ try {
     if ($open) {
         $p = "Corrige respostas curtas de um aluno. Para cada uma dá score entre 0 e 1 (0.5 = parcialmente certa) e um feedback de 1 frase, em português de Portugal, construtivo. "
            . 'Responde APENAS JSON: {"results":[{"id":"q1","score":1,"feedback":"..."}]}. Dados: ' . json_encode($open, JSON_UNESCAPED_UNICODE);
-        $g = groqJson(groqCall([['role' => 'user', 'content' => $p]], ['json' => true, 'temperature' => 0.1, 'max_tokens' => 1500]));
+        $g = aiJson(geminiGen([['text' => $p]], ['temperature' => 0.1, 'max' => 2000, 'deadline' => 50, 'call_timeout' => 30]));
         foreach (($g['results'] ?? []) as $r) if (isset($rows[$r['id'] ?? ''])) {
             $rows[$r['id']]['frac'] = max(0.0, min(1.0, (float)($r['score'] ?? 0))); $rows[$r['id']]['fb'] = idefyClean($r['feedback'] ?? '', 300);
         }
