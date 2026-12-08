@@ -38,12 +38,12 @@ $html     = idefyWrap($fragment, $theme, $mode);
 
 try {
     $db = getDBConnection();
-    $stmt = $db->prepare('INSERT INTO ideas (user_id,category,title,content,mode,flow,created_at) VALUES (?,?,?,?,?,?,NOW())');
+    $stmt = $db->prepare('INSERT INTO ideas (user_id,category,title,content,mode,flow,saved,created_at) VALUES (?,?,?,?,?,?,TRUE,NOW())');
     $stmt->execute([$userId, $category, $title, $html, $mode, $flow]);
     $id = $db->lastInsertId('ideas_id_seq');
     echo json_encode(['success' => true, 'idea' => [
         'id' => (int)$id, 'title' => $title, 'content' => $html, 'category' => $category,
-        'mode' => $mode, 'flow' => $flow, 'theme' => $theme, 'saved' => false,
+        'mode' => $mode, 'flow' => $flow, 'theme' => $theme, 'saved' => true,
         'created_at' => date('Y-m-d H:i:s'),
     ]], JSON_UNESCAPED_UNICODE);
 } catch (Exception $e) {

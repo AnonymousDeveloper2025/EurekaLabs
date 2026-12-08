@@ -24,7 +24,9 @@ function groqCall(array $messages, array $o = []): ?string {
 }
 
 /** Streaming: chama $onDelta(string) por cada pedaço. Devolve true se recebeu texto. */
+function groqLastError(?string $set = null): string { static $e = ''; if ($set !== null) $e = $set; return $e; }
 function groqStream(array $messages, callable $onDelta, array $o = []): bool {
+    if (!GROQ_KEYS) { groqLastError('sem_chave'); return false; }
     foreach (GROQ_KEYS as $key) {
         $got = false; $buf = ''; $httpErr = false;
         $ch = curl_init(GROQ_URL);
@@ -33,7 +35,8 @@ function groqStream(array $messages, callable $onDelta, array $o = []): bool {
             CURLOPT_POSTFIELDS => json_encode(['model' => $o['model'] ?? GROQ_MODEL, 'messages' => $messages, 'stream' => true,
                 'temperature' => $o['temperature'] ?? 0.7, 'max_tokens' => $o['max_tokens'] ?? 1200], JSON_UNESCAPED_UNICODE),
             CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$buf, &$got, &$httpErr, $onDelta) {
-                if (curl_getinfo($ch, CURLINFO_HTTP_CODE) !== 200) { $httpErr = true; return strlen($chunk); }
+                $hc = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                if ($hc !== 200) { $httpErr = true; groqLastError('http_' . $hc); error_log('Groq stream HTTP ' . $hc . ': ' . substr($chunk, 0, 300)); return strlen($chunk); }
                 $buf .= $chunk;
                 while (($p = strpos($buf, "\n")) !== false) {
                     $line = trim(substr($buf, 0, $p)); $buf = substr($buf, $p + 1);
@@ -44,7 +47,8 @@ function groqStream(array $messages, callable $onDelta, array $o = []): bool {
                 }
                 return strlen($chunk);
             }]);
-        curl_exec($ch); curl_close($ch);
+        curl_exec($ch); $cerr = curl_error($ch); curl_close($ch);
+        if ($cerr) { groqLastError('curl'); error_log('Groq curl: ' . $cerr); }
         if ($got) return true;
         if (!$httpErr) break;
     }
