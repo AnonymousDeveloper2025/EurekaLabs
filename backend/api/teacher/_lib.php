@@ -186,7 +186,7 @@ function tGenHtml($prompt, $parser, $parts = null, $opt = []) {
     for ($try = 0; $try < 2; $try++) {
         $p = $parts ?: [['text' => $prompt]];
         if ($try === 1) { if ($parts) $p[0]['text'] .= "\nATENÇÃO: a resposta anterior não seguiu a estrutura obrigatória. Segue EXACTAMENTE as classes pedidas."; else $p = [['text' => $prompt . "\nATENÇÃO: a resposta anterior não seguiu a estrutura obrigatória. Segue EXACTAMENTE as classes pedidas."]]; }
-        $raw = geminiGen($p, ['max' => 14000, 'temperature' => 0.55, 'deadline' => $opt['deadline'] ?? 100, 'call_timeout' => 80]);
+        $raw = geminiGen($p, ['max' => 14000, 'temperature' => 0.55, 'deadline' => $opt['deadline'] ?? 100, 'call_timeout' => 120]);
         if ($raw === null) continue;
         $r = $parser($raw); if ($r) return $r;
         error_log('teacher: HTML do Gemini fora do formato (tentativa ' . ($try + 1) . ')');

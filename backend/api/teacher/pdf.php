@@ -10,7 +10,13 @@ require_once __DIR__ . '/../../vendor/autoload.php';
 require_once __DIR__ . '/work-pdf-lib.php';
 use Mpdf\Mpdf; use Mpdf\Output\Destination;
 
-$uid = requireAuth(); $in = tIn(); $id = (int)($in['id'] ?? 0); $withKey = !isset($in['key']) || !empty($in['key']);
+$in = tIn(); $id = (int)($in['id'] ?? 0);
+if (!empty($in['token'])) {
+    require_once __DIR__ . '/../share-lib.php';
+    $sdb = getDBConnection(); $sh = shResolve($sdb, (string)$in['token']);
+    if (!$sh || $sh['kind'] !== 'item') { while (ob_get_level()) ob_end_clean(); tOut(['success' => false, 'message' => 'Link inválido ou expirado.'], 403); }
+    $uid = (int)$sh['user_id']; $id = (int)$sh['ref_id'];
+} else { $uid = requireAuth(); } $withKey = !isset($in['key']) || !empty($in['key']);
 function tPdfStudy($s, $title) {
     $h = '<table width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#0f766e;color:#fff;padding:34px 30px">'
        . '<div style="font-size:10pt;letter-spacing:3px;color:#fde68a">CADERNO DE ESTUDO · IDEFY TEACHER</div>'
