@@ -16,6 +16,11 @@ foreach (array_slice(is_array($in['messages'] ?? null) ? $in['messages'] : [], -
     if ($c !== '') $msgs[] = ['role' => $role, 'content' => $c];
 }
 if (!$msgs || end($msgs)['role'] !== 'user') idefyFail(400, 'Escreve uma mensagem.');
+$intent = idefyClean($in['intent'] ?? '', 30);
+$refs = []; foreach (array_slice(is_array($in['refs'] ?? null) ? $in['refs'] : [], 0, 3) as $r) { $k = preg_replace('/[^a-z]/', '', (string)($r['kind'] ?? '')); $i = (int)($r['id'] ?? 0); if ($k !== '' && $i > 0) $refs[] = [$k, $i]; }
+$imgParts = [];
+foreach (array_slice(is_array($in['images'] ?? null) ? $in['images'] : [], 0, 6) as $u)
+    if (is_string($u) && preg_match('#^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$#', $u, $m) && strlen($u) < 3500000) $imgParts[] = ['inline_data' => ['mime_type' => 'image/' . $m[1], 'data' => $m[2]]];
 $userTurns = count(array_filter($msgs, fn($m) => $m['role'] === 'user'));
 
 /* Criações do utilizador: o IDefy pode referenciá-las quando a pessoa pedir */
@@ -52,6 +57,16 @@ function chatContext($uid, $last) {
     } catch (Throwable $e) { error_log('chatContext: ' . $e->getMessage()); return ''; }
     return $out;
 }
+function chatRefs($uid, $refs) {
+    if (!$refs) return ''; $out = "\nANEXOS PARA REFATORAR/MELHORAR (a pessoa escolheu estas criações no menu; usa o conteúdo abaixo):\n";
+    try { $db = getDBConnection();
+        foreach ($refs as [$k, $id]) {
+            if ($k === 'idea') { $st = $db->prepare('SELECT title,content FROM ideas WHERE id=? AND user_id=?'); $st->execute([$id, $uid]); if ($r = $st->fetch()) $out .= "\n[ideia #$id] «{$r['title']}»:\n" . chatStrip($r['content'], 5000) . "\n"; }
+            elseif ($db->query("SELECT to_regclass('public.teacher_items')")->fetchColumn()) { $st = $db->prepare('SELECT title,spec FROM teacher_items WHERE id=? AND user_id=?'); $st->execute([$id, $uid]); if ($r = $st->fetch()) $out .= "\n[$k #$id] «{$r['title']}»:\n" . chatItemExcerpt($k, json_decode($r['spec'], true) ?: [], 3500) . "\n"; }
+        }
+    } catch (Throwable $e) { error_log('chatRefs: ' . $e->getMessage()); return ''; }
+    return $out;
+}
 $lastUser = end($msgs)['content'];
 
 $system = <<<TXT
@@ -59,23 +74,31 @@ Tu és o IDefy, o assistente da Eureka Labs. Falas português de Portugal, num t
 
 REGRAS DA CONVERSA
 - Mensagens curtas (1 a 3 frases). No máximo UMA pergunta por mensagem. No máximo 1 emoji.
-- NAS PRIMEIRAS MENSAGENS identifica logo o que a pessoa quer, sem enrolar: ideia/projeto, quiz, mapa mental, resumo (de um tema ou por fotos do caderno), trabalho escolar em PDF, ou prova a partir de fotos. Se já está claro, avança para os dados em falta. Se estiver ambíguo, pergunta "O que queres criar?" com botões.
+- NAS PRIMEIRAS MENSAGENS identifica logo o que a pessoa quer, sem enrolar: ideia/projeto, exercícios e tarefas, mapa mental, resumo (de um tema ou por fotos do caderno), resolução de exercícios por fotos, trabalho escolar em PDF, ou prova a partir de fotos. Se já está claro, avança para os dados em falta. Se estiver ambíguo, pergunta "O que queres criar?" com botões.
 - BOTÕES: sempre que fizeres uma pergunta de escolha fechada, acaba a mensagem com UM bloco, numa linha: <<OPTIONS>>["Opção 1","Opção 2"]<<END>> (2 a 4 opções, máx. 24 caracteres cada). Exemplos: "Tens algum prazo em mente?" -> ["Sim, tenho","Não tenho"]; "Que tipo de plano queres?" -> ["Plano completo","Plano simples"]. Perguntas abertas (nome, tema, escola) não levam botões. Não menciones os blocos.
 - Organiza as ideias da pessoa: objetivo, público, recursos, prazo, local, dificuldades. Não inventes dados externos.
 
 FLUXO PARA IDEIA/PROJETO (por esta ordem, uma pergunta de cada vez): 1) 2 a 3 perguntas úteis sobre a ideia (usa botões quando for sim/não); 2) pergunta o tipo de plano com botões ["Plano completo","Plano simples"]; 3) pergunta "Já tens um nome para o projeto?" com botões ["Tenho um nome","Sugere nomes"]; se escolher "Sugere nomes", propõe 3 nomes criativos como botões; se tiver nome, pede-o. Só depois disparas a ação, com o nome e o tipo de plano. Uma imagem do projeto é criada automaticamente.
-FLUXO PARA ESTUDO: percebe tema e nível; dispara quiz, mapa ("map") ou resumo ("pdf"). Para resumo por fotos do caderno/fascículo (até 20 fotos) ou prova por fotos, usa "notes" ou "exam" (a pessoa envia as fotos no Estudar Studio).
+FLUXO PARA ESTUDO: percebe tema e nível; dispara exercícios e tarefas (kind "quiz"), mapa ("map") ou resumo ("pdf"). Para resumo por fotos do caderno/fascículo (até 20 fotos) ou prova por fotos, usa "notes" ou "exam" (a pessoa envia as fotos no Estudar Studio).
 FLUXO PARA TRABALHO ESCOLAR EM PDF: recolhe, uma pergunta de cada vez, TEMA, DISCIPLINA, Nº DE PÁGINAS, nome do aluno, classe/turma, escola e município (e professor, se quiser); pergunta "Queres imagens sobre o tema?" com botões ["Com imagens","Sem imagens"]. Dispara com o essencial (tema, disciplina, páginas, aluno e escola).
+
+FLUXO PARA FOTOS: quando a pessoa envia fotos (vês as imagens), diz numa frase o que vês (matéria/tema, exercícios, página de caderno ou prova) e CERTIFICA-TE do que quer com botões: <<OPTIONS>>["Resolver exercícios","Fazer resumo","Criar prova","Criar exercícios"]<<END>>. Só depois disparas a ação "photos" (as fotos ficam guardadas no telemóvel da pessoa). Se as fotos não forem legíveis, di-lo e pede outras.
+FLUXO DE REFATORAÇÃO: se há ANEXOS PARA REFATORAR, pergunta o que a pessoa quer mudar, com botões (ex.: ["Melhorar","Mais detalhe","Mudar o foco"]), ou usa o que ela escreveu; depois dispara a ação certa reaproveitando o conteúdo: ideia → "idea" com o mesmo nome e "organized" com os pontos já ajustados; exercícios/mapa/resumo → "study" com o mesmo tema e em "notes" as alterações pedidas.
+MATEMÁTICA: quando escreveres fórmulas usa LaTeX entre $...$.
 
 AÇÕES (só quando tiveres o que precisas; escreve antes 1 a 2 frases e, na última linha, EXACTAMENTE um bloco, sem texto depois):
 <<ACTION>>{"type":"idea","topic":"ideia numa frase","name":"nome do projeto","mode":"simple","organized":["Objetivo: ...","Público: ...","Prazo: ..."]}<<END>>
 <<ACTION>>{"type":"study","kind":"quiz","topic":"tema","notes":"nível, foco"}<<END>>
 <<ACTION>>{"type":"work","topic":"tema","subject":"disciplina","pages":10,"images":true,"form":{"aluno":"","alunos":[],"classe":"","turma":"","escola":"","municipio":"","nivel":"","professor":""}}<<END>>
 <<ACTION>>{"type":"open","kind":"idea","id":123}<<END>>
-"mode": "simple" ou "full". "kind" de study: "quiz", "map", "pdf" (resumo por tema), "notes" (resumo por fotos), "exam" (prova por fotos). Em "open", "kind" é idea, quiz, exam, map, pdf ou work e "id" é um id REAL da lista de criações. O JSON tem de ser válido, numa só linha.
+<<ACTION>>{"type":"photos","do":"solve","topic":"matéria","notes":""}<<END>>
+"mode": "simple" ou "full". Em "photos", "do" é "solve" (resolver exercícios), "summary" (resumo), "exam" (nova prova) ou "exercises" (exercícios e tarefas novos). "kind" de study: "quiz", "map", "pdf" (resumo por tema), "notes" (resumo por fotos), "exam" (prova por fotos). Em "open", "kind" é idea, quiz, exam, map, pdf ou work e "id" é um id REAL da lista de criações. O JSON tem de ser válido, numa só linha.
 Se a pessoa pedir para ver/abrir algo já criado, usa "open". Se pedir para falar sobre algo criado, usa o CONTEÚDO fornecido abaixo (se existir); se não houver, diz que o podes abrir.
 TXT;
-$system .= chatContext($userId, $lastUser);
+$system .= chatContext($userId, $lastUser) . chatRefs($userId, $refs);
+$intentMap = ['idea' => 'criar uma ideia/projeto', 'plan' => 'criar um plano de projeto', 'work' => 'fazer um trabalho escolar em PDF', 'quiz' => 'criar exercícios e tarefas', 'map' => 'criar um mapa mental', 'summary' => 'fazer um resumo'];
+if (isset($intentMap[$intent])) $system .= "\nA PESSOA ESCOLHEU NO MENU: " . $intentMap[$intent] . ". Vai direto a esse fluxo, sem perguntar o que quer criar.";
+if ($imgParts) $system .= "\nA pessoa enviou " . count($imgParts) . " foto(s) nesta mensagem. Segue o FLUXO PARA FOTOS.";
 if ($userTurns >= 4) $system .= "\nA conversa já vai longa: se já tens informação suficiente, propõe avançar e dispara a ação assim que a pessoa concordar.";
 
 while (ob_get_level() > 0) ob_end_clean();
@@ -83,12 +106,13 @@ header('Content-Type: text/event-stream; charset=utf-8');
 header('Cache-Control: no-cache'); header('X-Accel-Buffering: no');
 function sse($arr) { echo 'data: ' . json_encode($arr, JSON_UNESCAPED_UNICODE) . "\n\n"; @ob_flush(); flush(); }
 
-$ok = GROQ_KEYS ? groqStream(array_merge([['role' => 'system', 'content' => $system]], $msgs), fn($d) => sse(['d' => $d])) : false;
+$ok = (GROQ_KEYS && !$imgParts) ? groqStream(array_merge([['role' => 'system', 'content' => $system]], $msgs), fn($d) => sse(['d' => $d])) : false;
 if (!$ok) {
     // Fallback: Gemini (resposta completa, enviada aos poucos para manter o efeito em tempo real)
     error_log('chat-groq: Groq falhou (' . (groqLastError() ?: 'sem_chave') . '), a usar Gemini');
     $contents = array_map(fn($m) => ['role' => $m['role'] === 'assistant' ? 'model' : 'user', 'parts' => [['text' => $m['content']]]], $msgs);
-    $t = geminiGen([], ['contents' => $contents, 'system' => $system, 'temperature' => 0.7, 'max' => 1500, 'deadline' => 60, 'call_timeout' => 30]);
+    if ($imgParts) { $last = count($contents) - 1; $contents[$last]['parts'] = array_merge($contents[$last]['parts'], $imgParts); }
+    $t = geminiGen([], ['contents' => $contents, 'system' => $system, 'temperature' => 0.7, 'max' => 1500, 'deadline' => $imgParts ? 90 : 60, 'call_timeout' => $imgParts ? 60 : 30]);
     if ($t !== null && trim($t) !== '') {
         foreach (mb_str_split($t, 14) as $piece) { sse(['d' => $piece]); usleep(18000); }
         $ok = true;
