@@ -34,7 +34,7 @@ $p = "És um orientador académico experiente. Escreve um TRABALHO ESCOLAR compl
    . 'REGRAS: "figure" (3 a 4 items) e "table" aparecem no máximo UMA vez cada em todo o trabalho, apenas onde ajudam. "practical" tem 4 a 6 situações apenas se fizer sentido para o tema (senão []). '
    . ($wantImgs ? '"image_query" em no máximo 3 secções. ' : 'Não incluas image_query. ')
    . 'Não inventes factos, datas, estatísticas nem citações. As referências devem ser só obras, leis, normas ou instituições REAIS que conheças com certeza (formato ABNT, sem "Acesso em" inventado); se tiveres dúvida, põe menos referências (mínimo 2). '
-   . 'Não menciones inteligência artificial, Eureka Labs, "gerado" nem plataformas. Escreve parágrafos completos e bem desenvolvidos.';
+   . tMathNote() . 'Não menciones inteligência artificial, Eureka Labs, "gerado" nem plataformas. Escreve parágrafos completos e bem desenvolvidos.';
 $d = null;
 for ($try = 0; $try < 2 && !$d; $try++) {
     $d = aiJson(geminiGen([['text' => $p]], ['max' => 22000, 'temperature' => 0.55, 'deadline' => 250, 'call_timeout' => 170]));

@@ -53,7 +53,7 @@ function tNormalizeQuiz($d, $max = 20) {
         $qs[] = ['id' => 'q' . ($i + 1), 'type' => $type, 'q' => $text, 'options' => $type === 'open' ? [] : $opts, 'answer' => $type === 'open' ? [] : $ans,
                  'model_answer' => idefyClean($q['model_answer'] ?? '', 900), 'explanation' => idefyClean($q['explanation'] ?? '', 700)];
     }
-    return $qs ? ['title' => idefyClean($d['title'] ?? 'Quiz', 160) ?: 'Quiz', 'subject' => idefyClean($d['subject'] ?? '', 120), 'instructions' => idefyClean($d['instructions'] ?? '', 400), 'questions' => $qs] : null;
+    return $qs ? ['title' => idefyClean($d['title'] ?? 'Exercícios', 160) ?: 'Exercícios', 'subject' => idefyClean($d['subject'] ?? '', 120), 'instructions' => idefyClean($d['instructions'] ?? '', 400), 'questions' => $qs] : null;
 }
 function tQuizSchema() {
     return 'Responde APENAS com JSON válido: {"title":"...","subject":"...","instructions":"...","questions":[{"type":"single|multi|tf|open","q":"enunciado","options":["...","..."],"answer":[índices certos a começar em 0],"model_answer":"(só open)","explanation":"porque é que está certo"}]}. '
@@ -121,7 +121,7 @@ function tParseQuizHtml($html, $max = 20) {
         $qs[] = $q; if (count($qs) >= $max) break;
     }
     if (count($qs) < 3) return null;
-    $title = tTxt(tFirst($xp, 'tq-title', null)) ?: 'Quiz'; $sub = tTxt(tFirst($xp, 'tq-sub', null));
+    $title = tTxt(tFirst($xp, 'tq-title', null)) ?: 'Exercícios e tarefas'; $sub = tTxt(tFirst($xp, 'tq-sub', null));
     return [['title' => mb_substr($title, 0, 160), 'subject' => '', 'instructions' => mb_substr($sub, 0, 400), 'questions' => $qs], tOutHtml($d, ['data-answer', 'data-explain', 'data-model'])];
 }
 function tParseMapHtml($html) {
@@ -158,15 +158,15 @@ function tParseStudyHtml($html) {
 function tDesign($topic) {
     return "DESIGN: escolhe uma paleta de cores coerente com o tema \"$topic\" (ex.: saúde = verdes/azul-turquesa; direito = azul-marinho e dourado; história = castanhos; tecnologia = azul/ciano). "
          . "O fundo da página é ESCURO (#0b1120): usa fundos de cartões translúcidos/escuros, texto claro (#f1f5f9) e cores vivas para destaques. Cantos arredondados, espaçamento generoso, boa leitura em telemóvel (largura 360px), sem larguras fixas em px acima de 100%. "
-         . "Inclui um bloco <style> com TODO o CSS (classes exatamente como indicado + podes acrescentar outras). Sem JavaScript, sem imagens externas, sem @import, sem position:fixed, sem <html>/<body>/markdown. Devolve APENAS o fragmento HTML.";
+         . "Inclui um bloco <style> com TODO o CSS (classes exatamente como indicado + podes acrescentar outras). Sem JavaScript, sem imagens externas, sem @import, sem position:fixed, sem <html>/<body>/markdown. Devolve APENAS o fragmento HTML." . tMathNote();
 }
 function tPromptQuiz($ctx, $count, $diff) {
-    return "És um professor experiente e designer web. Cria um quiz de $count perguntas, dificuldade $diff, em português de Portugal.\n$ctx\n" . tDesign($ctx)
+    return "És um professor experiente e designer web. Cria uma lista de $count EXERCÍCIOS E TAREFAS (não apenas perguntas teóricas: inclui exercícios de cálculo/aplicação e problemas com resolução, quando a matéria o permitir), dificuldade $diff, em português de Portugal.\n$ctx\n" . tDesign($ctx)
       . "\nESTRUTURA OBRIGATÓRIA: <div class=\"tq-wrap\"><header class=\"tq-head\"><h2 class=\"tq-title\">título</h2><p class=\"tq-sub\">instruções curtas</p></header> seguido de $count blocos "
       . "<section class=\"tq\" data-id=\"q1\" data-type=\"single|multi|tf|open\" data-answer=\"1\" data-explain=\"porque está certo\" data-model=\"resposta modelo (só open)\"><h3 class=\"tq-q\">enunciado</h3> ... </section>. "
       . "single: 4 opções <label class=\"tq-opt\"><input type=\"radio\" name=\"q1\" value=\"0\"><span>texto</span></label> (value = índice a partir de 0; data-answer = índice certo). "
       . "multi: 4 a 5 opções com <input type=\"checkbox\" ...>, 2 ou mais certas (data-answer=\"0,2\"). tf: exatamente 2 opções Verdadeiro (value 0) e Falso (value 1), data-answer \"0\" ou \"1\". "
-      . "open: <textarea class=\"tq-open\" name=\"q1\" placeholder=\"Escreve a tua resposta…\"></textarea> e data-model. Mistura os tipos, varia a posição da resposta certa, sem perguntas repetidas. Escapa os \" dentro de atributos como &quot;. Estiliza também .tq-opt:has(input:checked) e .tq-opt.sel.";
+      . "open: <textarea class=\"tq-open\" name=\"q1\" placeholder=\"Escreve a tua resolução…\"></textarea> e data-model = resolução modelo resumida (passos e resposta final). Mistura os tipos, varia a posição da resposta certa, sem perguntas repetidas. Escapa os \" dentro de atributos como &quot;. Estiliza também .tq-opt:has(input:checked) e .tq-opt.sel.";
 }
 function tPromptStudy($ctx) {
     return "És um professor que prepara um resumo de estudo estilo caderno, em português de Portugal, rigoroso e sem inventar factos.\n$ctx\n" . tDesign($ctx)
@@ -192,4 +192,85 @@ function tGenHtml($prompt, $parser, $parts = null, $opt = []) {
         error_log('teacher: HTML do Gemini fora do formato (tentativa ' . ($try + 1) . ')');
     }
     return null;
+}
+
+
+/* ===================== Matemática (LaTeX) para o PDF ===================== */
+function tTexSym() { static $m = null; if ($m) return $m; return $m = ['alpha'=>'α','beta'=>'β','gamma'=>'γ','delta'=>'δ','epsilon'=>'ε','varepsilon'=>'ε','zeta'=>'ζ','eta'=>'η','theta'=>'θ','vartheta'=>'ϑ','iota'=>'ι','kappa'=>'κ','lambda'=>'λ','mu'=>'μ','nu'=>'ν','xi'=>'ξ','pi'=>'π','rho'=>'ρ','sigma'=>'σ','tau'=>'τ','phi'=>'φ','varphi'=>'φ','chi'=>'χ','psi'=>'ψ','omega'=>'ω',
+  'Gamma'=>'Γ','Delta'=>'Δ','Theta'=>'Θ','Lambda'=>'Λ','Xi'=>'Ξ','Pi'=>'Π','Sigma'=>'Σ','Phi'=>'Φ','Psi'=>'Ψ','Omega'=>'Ω','infty'=>'∞','partial'=>'∂','nabla'=>'∇','int'=>'∫','iint'=>'∬','oint'=>'∮','sum'=>'∑','prod'=>'∏',
+  'cdot'=>'·','times'=>'×','div'=>'÷','pm'=>'±','mp'=>'∓','le'=>'≤','leq'=>'≤','ge'=>'≥','geq'=>'≥','ne'=>'≠','neq'=>'≠','approx'=>'≈','equiv'=>'≡','sim'=>'∼','propto'=>'∝','in'=>'∈','notin'=>'∉','subset'=>'⊂','subseteq'=>'⊆','supset'=>'⊃','cup'=>'∪','cap'=>'∩','emptyset'=>'∅','varnothing'=>'∅',
+  'forall'=>'∀','exists'=>'∃','neg'=>'¬','land'=>'∧','lor'=>'∨','to'=>'→','rightarrow'=>'→','leftarrow'=>'←','leftrightarrow'=>'↔','Rightarrow'=>'⇒','Leftarrow'=>'⇐','Leftrightarrow'=>'⇔','implies'=>'⇒','iff'=>'⇔','mapsto'=>'↦','circ'=>'°','degree'=>'°','angle'=>'∠','perp'=>'⊥','parallel'=>'∥','ldots'=>'…','cdots'=>'⋯','dots'=>'…','lt'=>'&lt;','gt'=>'&gt;','lbrace'=>'{','rbrace'=>'}','langle'=>'⟨','rangle'=>'⟩','lfloor'=>'⌊','rfloor'=>'⌋','lceil'=>'⌈','rceil'=>'⌉','therefore'=>'∴','because'=>'∵','prime'=>'′','hbar'=>'ℏ','ell'=>'ℓ','Re'=>'ℜ','Im'=>'ℑ','aleph'=>'ℵ','quad'=>' ','qquad'=>'  ','mid'=>'|','vert'=>'|','Vert'=>'‖'];
+}
+function tTexGroup($s, &$i) { $n = strlen($s); $d = 0; $st = $i + 1;
+    for (; $i < $n; $i++) { if ($s[$i] === '{') $d++; elseif ($s[$i] === '}') { $d--; if ($d === 0) { $r = substr($s, $st, $i - $st); $i++; return $r; } } }
+    return substr($s, $st); }
+function tTexArg($s, &$i) { $n = strlen($s); while ($i < $n && $s[$i] === ' ') $i++; if ($i >= $n) return '';
+    if ($s[$i] === '{') return tTexGroup($s, $i);
+    if ($s[$i] === '\\') { $j = $i + 1; while ($j < $n && ctype_alpha($s[$j])) $j++; if ($j === $i + 1) $j++; $r = substr($s, $i, $j - $i); $i = $j; return $r; }
+    $c = $s[$i++]; if (ord($c) >= 0xC0) while ($i < $n && (ord($s[$i]) & 0xC0) === 0x80) $c .= $s[$i++]; return $c; }
+function tTexWrap($raw, $html) { return preg_match('/^[\p{L}\p{N}.,]+$/u', trim($raw)) ? $html : '(' . $html . ')'; }
+function tTex($s) {
+    $sym = tTexSym(); $o = ''; $n = strlen($s); $i = 0; $funcs = ['sin','cos','tan','cot','sec','csc','arcsin','arccos','arctan','sinh','cosh','tanh','ln','log','exp','lim','max','min','sup','inf','det','dim','ker','gcd','mod','arg','deg','Pr'];
+    while ($i < $n) {
+        $c = $s[$i];
+        if ($c === '\\') {
+            $j = $i + 1; if ($j >= $n) break;
+            if (!ctype_alpha($s[$j])) { $x = $s[$j]; $i = $j + 1;
+                $o .= ($x === '\\') ? '<br>' : (in_array($x, [',', ';', ' ', '!', ':'], true) ? ' ' : ($x === '&' ? '&amp;' : ($x === '<' ? '&lt;' : ($x === '>' ? '&gt;' : $x)))); continue; }
+            $k = $j; while ($k < $n && ctype_alpha($s[$k])) $k++; $name = substr($s, $j, $k - $j); $i = $k;
+            switch ($name) {
+                case 'frac': case 'dfrac': case 'tfrac': $a = tTexArg($s, $i); $b = tTexArg($s, $i); $o .= tTexWrap($a, tTex($a)) . '⁄' . tTexWrap($b, tTex($b)); break;
+                case 'sqrt': $idx = ''; if ($i < $n && $s[$i] === '[') { $e = strpos($s, ']', $i); if ($e !== false) { $idx = substr($s, $i + 1, $e - $i - 1); $i = $e + 1; } }
+                    $a = tTexArg($s, $i); $o .= ($idx !== '' ? '<sup>' . tTex($idx) . '</sup>' : '') . '√' . tTexWrap($a, tTex($a)); break;
+                case 'text': case 'mathrm': case 'operatorname': case 'textit': case 'mathit': case 'mathsf': case 'mbox': case 'displaystyle': case 'textstyle': $o .= ($name === 'displaystyle' || $name === 'textstyle') ? '' : tTex(tTexArg($s, $i)); break;
+                case 'mathbf': case 'textbf': case 'boldsymbol': $o .= '<b>' . tTex(tTexArg($s, $i)) . '</b>'; break;
+                case 'vec': $o .= tTex(tTexArg($s, $i)) . '⃗'; break;
+                case 'hat': $o .= tTex(tTexArg($s, $i)) . '̂'; break;
+                case 'bar': case 'overline': $o .= '<span style="text-decoration:overline">' . tTex(tTexArg($s, $i)) . '</span>'; break;
+                case 'underline': $o .= '<u>' . tTex(tTexArg($s, $i)) . '</u>'; break;
+                case 'mathbb': $a = tTexArg($s, $i); $o .= ['R'=>'ℝ','N'=>'ℕ','Z'=>'ℤ','Q'=>'ℚ','C'=>'ℂ','P'=>'ℙ'][$a] ?? $a; break;
+                case 'left': case 'right': case 'big': case 'Big': case 'bigg': case 'Bigg': if ($i < $n && $s[$i] === '.') $i++; break;
+                case 'begin': $env = tTexGroup($s, $i); $o .= $env === 'cases' ? '{ ' : (in_array($env, ['pmatrix'], true) ? '( ' : (in_array($env, ['bmatrix'], true) ? '[ ' : '')); break;
+                case 'end': $env = tTexGroup($s, $i); $o .= $env === 'pmatrix' ? ' )' : ($env === 'bmatrix' ? ' ]' : ''); break;
+                default:
+                    if (isset($sym[$name])) $o .= $sym[$name]; elseif (in_array($name, $funcs, true)) $o .= $name . ' '; else $o .= $name;
+            }
+            continue;
+        }
+        if ($c === '^' || $c === '_') { $i++; $a = tTexArg($s, $i); $t = $c === '^' ? 'sup' : 'sub'; $o .= "<$t>" . tTex($a) . "</$t>"; continue; }
+        if ($c === '{') { $o .= tTex(tTexGroup($s, $i)); continue; }
+        if ($c === '}') { $i++; continue; }
+        if ($c === '~') { $o .= ' '; $i++; continue; }
+        if ($c === '&') { $o .= ' '; $i++; continue; }
+        $o .= $c === '<' ? '&lt;' : ($c === '>' ? '&gt;' : $c); $i++;
+    }
+    return $o;
+}
+/** Como tH(), mas converte fórmulas LaTeX ($..$, $$..$$, \(..\), \[..\]) em texto matemático legível para o mPDF. */
+function tHm($s) {
+    $s = (string)$s; if (strpos($s, '$') === false && strpos($s, '\\(') === false && strpos($s, '\\[') === false) return tH($s);
+    $parts = preg_split('/(\$\$.+?\$\$|\$[^$\n]+?\$|\\\\\(.+?\\\\\)|\\\\\[.+?\\\\\])/su', $s, -1, PREG_SPLIT_DELIM_CAPTURE); $o = '';
+    foreach ($parts as $k => $p) {
+        if ($k % 2 === 0) { $o .= tH($p); continue; }
+        $in = preg_match('/^\$\$/', $p) ? substr($p, 2, -2) : (preg_match('/^\$/', $p) ? substr($p, 1, -1) : substr($p, 2, -2));
+        $o .= '<span style="font-family:dejavuserif">' . tTex(trim($in)) . '</span>';
+    }
+    return $o;
+}
+function tMathNote() {
+    return ' MATEMÁTICA: escreve TODAS as fórmulas, expressões, intervalos e valores matemáticos em LaTeX entre $...$ (em linha) ou $$...$$ (em destaque), por exemplo $f(x)=x^2+2$, $\frac{a}{b}$, $\sqrt{x}$, $\int_0^2 e^x\,dx$, $c\in\,]0,2[$. Nunca uses os caracteres < ou > dentro do LaTeX (usa \lt, \gt, \le, \ge) e nunca uses a barra \ fora de LaTeX.';
+}
+function tParseSolveHtml($html) {
+    $d = tDom($html); if (!$d) return null; $xp = new DOMXPath($d); $items = [];
+    foreach (tCls($xp, 'sv-item') as $it) {
+        $steps = []; foreach (tCls($xp, 'sv-steps', $it) as $ul) foreach ($ul->getElementsByTagName('li') as $li) $steps[] = tTxt($li);
+        $q = tTxt(tFirst($xp, 'sv-q', $it)); if ($q === '') continue;
+        $items[] = ['q' => $q, 'steps' => array_values(array_filter($steps)), 'answer' => tTxt(tFirst($xp, 'sv-ans', $it))];
+    }
+    if (!$items) return null;
+    return [['title' => tTxt(tFirst($xp, 'sv-title', null)) ?: 'Resolução de exercícios', 'items' => $items], tOutHtml($d)];
+}
+function tPromptSolve($ctx) {
+    return "És um professor paciente. As imagens mostram exercícios, problemas ou tarefas (por ordem). Transcreve CADA exercício visível e resolve-o passo a passo, com explicações curtas e corretas, terminando na resposta final. Se uma parte estiver ilegível, di-lo no passo respetivo em vez de inventar. Português de Portugal.\n$ctx\n" . tDesign('resolução de exercícios')
+      . "\nESTRUTURA OBRIGATÓRIA: <div class=\"sv\"><header><h2 class=\"sv-title\">título</h2></header> e, por cada exercício, <section class=\"sv-item\"><div class=\"sv-q\">enunciado transcrito</div><ol class=\"sv-steps\"><li>passo</li>...</ol><div class=\"sv-ans\">Resposta: ...</div></section>.";
 }

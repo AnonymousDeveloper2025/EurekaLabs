@@ -10,55 +10,55 @@ function tPalette($key, $hex) {
     if ($hex && preg_match('/^#[0-9a-fA-F]{6}$/', $hex) && tLum($hex) < 0.42) $p = $hex;
     return ['p' => $p, 'a' => $a, 's1' => tMix($p, '#ffffff', 0.92), 's2' => tMix($p, '#ffffff', 0.8)];
 }
-function tParas($arr) { $h = ''; foreach ((array)$arr as $x) if ($x !== '') $h .= '<p>' . tH($x) . '</p>'; return $h; }
+function tParas($arr) { $h = ''; foreach ((array)$arr as $x) if ($x !== '') $h .= '<p>' . tHm($x) . '</p>'; return $h; }
 function tBuildWorkPdf($s, $title) {
     $c = tPalette($s['theme_key'] ?? 'geral', $s['color'] ?? ''); $f = $s['form'] ?? [];
     $subject = $s['subject'] ?? ''; $year = $f['ano'] ?? date('Y');
     /* ---------- capa ---------- */
     $cv = '<div style="page:cover"><div align="center">';
     if (!empty($f['logo'])) $cv .= '<img src="' . $f['logo'] . '" style="height:26mm"><br><br>';
-    if (!empty($f['escola'])) $cv .= '<div class="school">' . tH(mb_strtoupper($f['escola'])) . '</div>';
+    if (!empty($f['escola'])) $cv .= '<div class="school">' . tHm(mb_strtoupper($f['escola'])) . '</div>';
     $meta = array_filter([$f['municipio'] ?? '', $f['nivel'] ?? '', $f['classe'] ?? '', isset($f['turma']) ? 'Turma ' . $f['turma'] : '']);
-    if ($meta) $cv .= '<div class="meta">' . tH(implode('  ·  ', $meta)) . '</div>';
+    if ($meta) $cv .= '<div class="meta">' . tHm(implode('  ·  ', $meta)) . '</div>';
     $cv .= '</div><div style="height:' . (empty($f['logo']) ? '24' : '16') . 'mm"></div>'
-         . '<table width="100%" cellpadding="0" cellspacing="0"><tr><td class="band"><div class="kick">TRABALHO ESCOLAR' . ($subject ? ' DE ' . tH(mb_strtoupper($subject)) : '') . '</div>'
-         . '<div class="ttl">' . tH($title) . '</div>' . (!empty($s['subtitle']) ? '<div class="sub">' . tH($s['subtitle']) . '</div>' : '') . '</td></tr></table><div style="height:12mm"></div>'
+         . '<table width="100%" cellpadding="0" cellspacing="0"><tr><td class="band"><div class="kick">TRABALHO ESCOLAR' . ($subject ? ' DE ' . tHm(mb_strtoupper($subject)) : '') . '</div>'
+         . '<div class="ttl">' . tHm($title) . '</div>' . (!empty($s['subtitle']) ? '<div class="sub">' . tHm($s['subtitle']) . '</div>' : '') . '</td></tr></table><div style="height:12mm"></div>'
          . '<table width="100%" cellpadding="5" cellspacing="0" class="info">';
     if (!empty($f['alunos'])) {
         $cv .= '<tr><td width="30%" class="lab">' . (count($f['alunos']) > 1 ? 'Integrantes' : 'Aluno') . '</td><td>' . implode('<br>', array_map('tH', $f['alunos'])) . '</td></tr>';
-    } elseif (!empty($f['aluno'])) $cv .= '<tr><td width="30%" class="lab">Aluno</td><td>' . tH($f['aluno']) . '</td></tr>';
+    } elseif (!empty($f['aluno'])) $cv .= '<tr><td width="30%" class="lab">Aluno</td><td>' . tHm($f['aluno']) . '</td></tr>';
     if (!empty($f['n_alunos']) && $f['n_alunos'] > 1) $cv .= '<tr><td class="lab">Grupo</td><td>' . (int)$f['n_alunos'] . ' alunos</td></tr>';
-    if ($subject) $cv .= '<tr><td width="30%" class="lab">Disciplina</td><td>' . tH($subject) . '</td></tr>';
-    if (!empty($f['professor'])) $cv .= '<tr><td class="lab">Professor(a)</td><td>' . tH($f['professor']) . '</td></tr>';
+    if ($subject) $cv .= '<tr><td width="30%" class="lab">Disciplina</td><td>' . tHm($subject) . '</td></tr>';
+    if (!empty($f['professor'])) $cv .= '<tr><td class="lab">Professor(a)</td><td>' . tHm($f['professor']) . '</td></tr>';
     $cv .= '</table><div style="position:absolute;left:20mm;right:20mm;bottom:20mm"><table width="100%" cellpadding="0" cellspacing="0"><tr><td width="58%" style="border-top:1px solid #222;padding-top:2mm;font-size:9pt;color:#444">Assinatura do professor(a)</td><td width="6%"></td><td style="border-top:1px solid #222;padding-top:2mm;font-size:9pt;color:#444">Nota / Data</td></tr></table>'
-         . '<div align="center" style="margin-top:8mm;font-size:12pt;color:' . $c['p'] . ';font-weight:bold">' . tH($year) . '</div></div></div>';
+         . '<div align="center" style="margin-top:8mm;font-size:12pt;color:' . $c['p'] . ';font-weight:bold">' . tHm($year) . '</div></div></div>';
     /* ---------- corpo ---------- */
     $b = '<div style="page:body">'; $n = 1; $fig = 0; $tab = 0;
     $b .= '<h1>' . $n++ . ' Introdução</h1>' . tParas($s['intro'] ?? []);
     foreach ($s['sections'] as $sec) {
-        $num = $n++; $b .= '<h1>' . $num . ' ' . tH($sec['heading']) . '</h1>' . tParas($sec['paragraphs']);
-        if (!empty($sec['image'])) { $fig++; $b .= '<div align="center" style="margin:3mm 0"><img src="' . $sec['image'] . '" style="width:110mm"></div><div class="cap">Figura ' . $fig . ' – ' . tH($sec['heading']) . '. Fonte: Unsplash.</div>'; }
+        $num = $n++; $b .= '<h1>' . $num . ' ' . tHm($sec['heading']) . '</h1>' . tParas($sec['paragraphs']);
+        if (!empty($sec['image'])) { $fig++; $b .= '<div align="center" style="margin:3mm 0"><img src="' . $sec['image'] . '" style="width:110mm"></div><div class="cap">Figura ' . $fig . ' – ' . tHm($sec['heading']) . '. Fonte: Unsplash.</div>'; }
         if (!empty($sec['figure'])) {
-            $fig++; $it = $sec['figure']['items']; $b .= '<table width="100%" cellpadding="0" cellspacing="4" class="fig"><tr><td colspan="2" class="figc">' . tH(mb_strtoupper($sec['figure']['center'] ?: $sec['heading'])) . '</td></tr>';
-            foreach (array_chunk($it, 2) as $row) { $b .= '<tr>'; foreach ($row as $x) $b .= '<td width="50%" class="figi"><b>' . tH(mb_strtoupper($x['label'])) . '</b><br>' . tH($x['text']) . '</td>'; if (count($row) < 2) $b .= '<td></td>'; $b .= '</tr>'; }
-            $b .= '</table><div class="cap">Figura ' . $fig . ' – ' . tH($sec['figure']['caption']) . '. Fonte: elaboração própria.</div>';
+            $fig++; $it = $sec['figure']['items']; $b .= '<table width="100%" cellpadding="0" cellspacing="4" class="fig"><tr><td colspan="2" class="figc">' . tHm(mb_strtoupper($sec['figure']['center'] ?: $sec['heading'])) . '</td></tr>';
+            foreach (array_chunk($it, 2) as $row) { $b .= '<tr>'; foreach ($row as $x) $b .= '<td width="50%" class="figi"><b>' . tHm(mb_strtoupper($x['label'])) . '</b><br>' . tHm($x['text']) . '</td>'; if (count($row) < 2) $b .= '<td></td>'; $b .= '</tr>'; }
+            $b .= '</table><div class="cap">Figura ' . $fig . ' – ' . tHm($sec['figure']['caption']) . '. Fonte: elaboração própria.</div>';
         }
         foreach ($sec['subsections'] as $i => $ss) {
-            $b .= '<h2>' . $num . '.' . ($i + 1) . ' ' . tH($ss['heading']) . '</h2>' . tParas($ss['paragraphs']);
-            if ($ss['example'] !== '') $b .= '<div class="ex"><b>Exemplo:</b> ' . tH($ss['example']) . '</div>';
+            $b .= '<h2>' . $num . '.' . ($i + 1) . ' ' . tHm($ss['heading']) . '</h2>' . tParas($ss['paragraphs']);
+            if ($ss['example'] !== '') $b .= '<div class="ex"><b>Exemplo:</b> ' . tHm($ss['example']) . '</div>';
         }
         if (!empty($sec['table'])) {
             $tab++; $t = $sec['table']; $b .= '<table width="100%" cellpadding="6" cellspacing="0" class="tb"><tr>';
-            foreach ($t['headers'] as $h) $b .= '<th>' . tH($h) . '</th>'; $b .= '</tr>';
-            foreach ($t['rows'] as $ri => $r) { $b .= '<tr class="' . ($ri % 2 ? 'alt' : '') . '">'; foreach ($r as $cell) $b .= '<td>' . tH($cell) . '</td>'; $b .= '</tr>'; }
-            $b .= '</table><div class="cap">Tabela ' . $tab . ' – ' . tH($t['caption']) . '. Fonte: elaboração própria.</div>';
+            foreach ($t['headers'] as $h) $b .= '<th>' . tHm($h) . '</th>'; $b .= '</tr>';
+            foreach ($t['rows'] as $ri => $r) { $b .= '<tr class="' . ($ri % 2 ? 'alt' : '') . '">'; foreach ($r as $cell) $b .= '<td>' . tHm($cell) . '</td>'; $b .= '</tr>'; }
+            $b .= '</table><div class="cap">Tabela ' . $tab . ' – ' . tHm($t['caption']) . '. Fonte: elaboração própria.</div>';
         }
     }
     $pr = array_filter($s['practical'] ?? [], fn($x) => $x['title'] !== '');
-    if ($pr) { $b .= '<h1>' . $n++ . ' Aplicação a situações práticas</h1><ol class="pr">'; foreach ($pr as $x) $b .= '<li><b>' . tH($x['title']) . ':</b> ' . tH($x['text']) . '</li>'; $b .= '</ol>'; }
+    if ($pr) { $b .= '<h1>' . $n++ . ' Aplicação a situações práticas</h1><ol class="pr">'; foreach ($pr as $x) $b .= '<li><b>' . tHm($x['title']) . ':</b> ' . tHm($x['text']) . '</li>'; $b .= '</ol>'; }
     $b .= '<h1>' . $n++ . ' Conclusão</h1>' . tParas($s['conclusion'] ?? []);
-    if (!empty($s['references'])) { $b .= '<h1>' . $n++ . ' Referências</h1>'; foreach ($s['references'] as $r) $b .= '<p class="ref">' . tH($r) . '</p>'; }
-    if (!empty($s['final_note'])) $b .= '<div class="note"><b>Nota final</b><br>' . tH($s['final_note']) . '</div>';
+    if (!empty($s['references'])) { $b .= '<h1>' . $n++ . ' Referências</h1>'; foreach ($s['references'] as $r) $b .= '<p class="ref">' . tHm($r) . '</p>'; }
+    if (!empty($s['final_note'])) $b .= '<div class="note"><b>Nota final</b><br>' . tHm($s['final_note']) . '</div>';
     $b .= '</div>';
     $css = '@page cover{margin-left:20mm;margin-right:20mm;margin-top:18mm;margin-bottom:18mm;odd-footer-name:_blank;even-footer-name:_blank}'
          . '@page body{margin-left:30mm;margin-right:20mm;margin-top:24mm;margin-bottom:22mm;odd-footer-name:html_pf;even-footer-name:html_pf}'
@@ -78,7 +78,7 @@ function tBuildWorkPdf($s, $title) {
     $tmp = sys_get_temp_dir() . '/mpdf-teacher'; if (!is_dir($tmp)) @mkdir($tmp, 0777, true);
     $m = new Mpdf(['mode' => 'utf-8', 'format' => 'A4', 'margin_left' => 30, 'margin_right' => 20, 'margin_top' => 24, 'margin_bottom' => 22, 'tempDir' => $tmp]);
     $m->h2toc = ['H1' => 0, 'H2' => 1];
-    $m->DefHTMLFooterByName('pf', '<table width="100%" style="border-top:1px solid ' . $c['a'] . ';font-family:dejavusans;font-size:8pt;color:#666"><tr><td>' . tH(mb_substr($title, 0, 70)) . '</td><td align="right">{PAGENO}</td></tr></table>');
+    $m->DefHTMLFooterByName('pf', '<table width="100%" style="border-top:1px solid ' . $c['a'] . ';font-family:dejavusans;font-size:8pt;color:#666"><tr><td>' . tHm(mb_substr($title, 0, 70)) . '</td><td align="right">{PAGENO}</td></tr></table>');
     $m->WriteHTML($css, \Mpdf\HTMLParserMode::HEADER_CSS);
     $m->WriteHTML($cv, \Mpdf\HTMLParserMode::HTML_BODY);
     $m->TOCpagebreakByArray(['TOCusePaging' => true, 'TOCuseLinking' => true, 'toc_preHTML' => '<div class="tochead">Sumário</div>', 'toc_bookmarkText' => 'Sumário']);
